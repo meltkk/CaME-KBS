@@ -18,21 +18,50 @@ Obtain the original Foursquare NYC and TKY records and GETNext Gowalla-CA files 
 ```sh
 git clone https://github.com/NiallLDY/RECAP.git research/mobility_dynamics/impulse/orbit/public_eval/RECAP
 git -C research/mobility_dynamics/impulse/orbit/public_eval/RECAP checkout 96b661851c693e335726e1d5de06478ecc916e28
-git clone https://github.com/XZJIsme/k1-poi.git research/mobility_dynamics/impulse/orbit/public_eval/k1-poi
-git -C research/mobility_dynamics/impulse/orbit/public_eval/k1-poi checkout 234bf2cef65d06746e0ec324a788ef770eb2fd58
 ```
 
-After data preparation, run the following steps in order. Use a separate checkout for each new experiment. Local training produces large feature caches. The pipeline intentionally stops if a previous training directory exists.
+## Reproduce CaME
+
+The external repository supplies the preprocessing protocol and split files. CaME training and scoring require no baseline training, weights or prediction files. After data preparation, run these steps in order. Use a separate checkout for each new experiment. Local training produces large feature caches. The pipeline intentionally stops if a previous training directory exists.
 
 ```sh
 python -B runs/recap_kbs/pipeline.py check
 python -B runs/recap_kbs/pipeline.py came
+python -B runs/recap_kbs/score_came.py
+```
+
+The last command writes came_scores.csv with per-seed and mean scores in percent. It checks the test event indices and targets before scoring.
+
+For debugging, start with `pipeline.py came NYC` and subsequently use `pipeline.py came TKY CA`. The NYC step must run first because it selects fusion parameters for all regions. A fresh validation search can select a different policy. Check the selected parameters against config/v7.json before comparing numbers.
+
+## Checking a run
+
+The private ranking files contain the joint top 20 (`v7`) and the unvisited top 20 (`novel_only`). Look under `runs/departure_v7/NYC/test_{seed}.npz`, `runs/cross/TKY/predictions{suffix}.npz` and `runs/official_ca/runs/cross/CA/predictions{suffix}.npz`. The suffix is empty for 3407, then `_12050` or `_2026`. Keep the matching `departure_v4/{region}/through_test/data.npz` under the same runs root.
+
+We checked a fresh clone in a separate environment on the original machine. We rebuilt queries from all nine split files and scored nine archived rankings. This checks preprocessing and evaluation. It does not verify full retraining on an independent machine. See [the run log](results/replay.txt) and [expected aggregate scores](results/came_scores.csv). Compare means numerically after retraining. The file hash identifies this particular replay.
+
+To repeat the check, use a **second** clean checkout with prepared splits. Set the workspace argument to your completed training checkout. The preparation command writes feature caches, so keep it separate from training.
+
+```sh
+python -B smoke.py
+python -B runs/recap_kbs/pipeline.py check
+python -B mechanism_poi/departure_data.py NYC TKY CA
+python -B runs/recap_kbs/score_came.py --workspace PATH_TO_TRAINING_CHECKOUT --rebuilt runs/benchmark
+```
+
+The scorer compares the reconstructed user, POI, split, query, category and repeat arrays with the training archive. It checks query identities, users, destinations, first-visit labels and both top-20 lists. The displacement fraction pools first-visit misses over seeds. Its numerator counts missed targets present in the unvisited top 20.
+
+## Optional comparison experiments
+
+Skip this section to reproduce CaME alone. The older comparison scripts cover RECAP, K1-POI and RepeatNet.
+
+```sh
+git clone https://github.com/XZJIsme/k1-poi.git research/mobility_dynamics/impulse/orbit/public_eval/k1-poi
+git -C research/mobility_dynamics/impulse/orbit/public_eval/k1-poi checkout 234bf2cef65d06746e0ec324a788ef770eb2fd58
 python -B runs/recap_kbs/pipeline.py baselines
 python -B runs/recap_kbs/pipeline.py sensitivity
 python -B runs/recap_kbs/pipeline.py evaluate
 ```
-
-The wrapper orchestrates the research scripts. The complete pipeline from a new machine has not been independently validated. For debugging, start with `pipeline.py came NYC` and subsequently use `pipeline.py came TKY CA`. The NYC step must run first because it selects fusion parameters for all regions. A fresh validation search can select a different policy. Check the selected parameters against config/v7.json before comparing numbers.
 
 ## Experiments
 
@@ -45,7 +74,6 @@ The wrapper orchestrates the research scripts. The complete pipeline from a new 
 
 ## Output and access
 
-The evaluator writes seeds.csv, paired.csv and groups.csv in runs/recap_kbs. Aggregate tables are in results. Each generated file under runs/recap_kbs/MODEL/REGION/SEED.npz holds top (ordered zero-based POIs), q (event index) and target (next POI). The matching through_test/data.npz supplies user IDs and visit status. The model name is CaME, RECAP, K1-POI or RepeatNet.
+The optional comparison evaluator writes seeds.csv, paired.csv and groups.csv in runs/recap_kbs. Aggregate tables are in results. Each generated file under runs/recap_kbs/MODEL/REGION/SEED.npz holds top (ordered zero-based POIs), q (event index) and target (next POI). The matching through_test/data.npz supplies user IDs and visit status. The model name is CaME, RECAP, K1-POI or RepeatNet.
 
 The public release excludes raw records, query-level lists, caches and trained checkpoints. Aligned location predictions and identifiers could reveal individual travel patterns. The project does not redistribute the underlying check-ins or user-specific parameters. Authorized data holders can generate these artifacts locally. The MIT license covers the authors' code. Upstream projects and datasets retain their own terms.
-

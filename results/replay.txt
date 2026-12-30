@@ -1,0 +1,25 @@
+Fresh checkout of 678dd1afabfb380501fe936d67c7d586e5eabdc3 with the standalone scorer in this revision
+Windows / Python 3.12.12 / torch 2.5.1+cu121 / NumPy 2.3.5 / requirements.txt
+Same host, isolated environment. Input splits and saved model predictions were supplied locally.
+No fitting or model selection. Timings exclude installation.
+smoke.py 6.74 s
+smoke test passed
+Synthetic V7 checks passed
+Synthetic session probabilities and merge checks passed.
+
+runs/recap_kbs/pipeline.py check 0.46 s
+All 9 split files verified
+
+Query preparation (internal timer in seconds, NYC then TKY and CA)
+prepared NYC 5.3
+prepared TKY 16.1
+prepared CA 7.6
+Scoring with --rebuilt runs/benchmark (last two columns are first and return HR@20)
+NYC displaced / missed first visits across seeds: 413/4181
+TKY displaced / missed first visits across seeds: 2577/15830
+CA displaced / missed first visits across seeds: 824/7561
+NYC 10309 [31.4062 76.3669 82.504  53.2819 54.8598  9.1482 95.3276]
+TKY 35329 [32.3257 71.0993 78.4021 51.     52.8583 21.408  91.7747]
+CA 10434 [24.7812 57.4149 66.3504 40.1032 42.3606 36.4835 84.6788]
+0.88 seconds
+SHA256 came_scores.csv (original CRLF bytes) 9b9f05b48f5fb46c003a2a141a673ed445a7697d803d909154cbbaedee618d28
