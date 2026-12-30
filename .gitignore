@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.npz
+*.npy
+*.pt
+*.log
+research/
+runs/benchmark/
+runs/official_ca/
+runs/departure*/
+runs/cross/
+runs/kbs_fill/*/
+runs/recap_kbs/*/
+output/CaME/review/bypass/

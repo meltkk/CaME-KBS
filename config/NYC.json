@@ -1,0 +1,15 @@
+{
+  "sha256": {
+    "train.csv": "3534dd0b7da42f40b71df2b0f255a612f0eacd16d8c4575f8505182c8a453f32",
+    "val.csv": "c31b549b4a58075d8cda017ab57843697011df36458c6ca45e5559ea7a72af5f",
+    "test.csv": "8c907d4bec59e7796f3e8610c240c77ccc4fb94bade152fecbaabfdb85e88bed"
+  },
+  "test_size": 10309,
+  "revisit": 8775,
+  "train_unseen": 5501,
+  "sizes": [
+    95215,
+    10640,
+    10309
+  ]
+}
