@@ -119,7 +119,7 @@ def truncated_rank(scores, y):
 
 
 def grid():
-    # First entry is exactly the legacy policy. All parameters are label-independent.
+    # The first setting is the unmodified baseline.
     return [(w, i, k) for w in (0., .5, 1.) for i,k in
             [(0.,0.), (.05,.05), (.12,.12), (.10,0.), (0.,.10)]]
 
@@ -160,7 +160,6 @@ def predict(city, seed, test=False, export=False):
     if export:
         top = np.empty((len(query), 20), dtype="i")
         probability = np.empty(top.shape, dtype="f")
-    # Only these small results leave device. All logits use the full catalog.
     covered = np.zeros(len(query), bool)
     global_rows = tensor(query)
     local_rows = tensor(use)

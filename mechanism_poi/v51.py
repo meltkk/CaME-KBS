@@ -1,8 +1,4 @@
-"""NYC balanced long-memory and discovery policy. Validate -> immutable lock -> test.
-
-The comparison is on all held-out rows with the same V4/V5 scores. Only the
-selected policy is evaluated on test. Development labels never enter logits.
-"""
+"""Select a policy on NYC validation data and lock it before test evaluation."""
 import argparse
 import hashlib
 import itertools
@@ -24,7 +20,7 @@ from v5_preserve import rerank
 LOCK=OUT/"frozen.json"
 NAMES=("all","recent","long","new")
 V5=ROOT.parent/"departure_v5"
-# w_long, exploration bias, conditional expert mixing. The neutral point is V4.
+# Grid order: distant-return weight, first-visit offset, expert weight.
 GRID=list(itertools.product((0.,.12,.24,.36,.5), (0.,.35,.7,1.05,1.4), (0.,.4,.8)))
 CITY="NYC"
 
@@ -54,14 +50,11 @@ def components(base,choice,group,head,novel):
     long=group==1
     new=group==2
     assert new.gather(1,head).all()
-    # A correction for old POIs based on learned V5 context, with bounded magnitude.
     boost=(1.+(choice-base).clamp(-.7,.7))
-    # Recompute the discovery distribution among never-seen POIs only.
     prior=base.masked_fill(~new,-torch.inf)
     logmass=prior.logsumexp(1,keepdim=True)
     lift=(novel-(base.gather(1,head)-logmass)).clamp(-2.,2.)
     delta=torch.zeros_like(base).scatter_(1,head,lift)
-    # Preserve the V4 novelty mass initially; apply separate ranking utility below.
     propensity=logmass.exp()
     confidence=.65+.35*(propensity/.35).clamp_max(1.)
     return recent,long,new,boost,prior,logmass,delta,confidence
@@ -77,7 +70,7 @@ def pools(base,choice,group,head,novel,grid):
         if w:
             adjusted=adjusted-adjusted.logsumexp(1,keepdim=True)+logmass
         c[w]=adjusted.topk(20,dim=1)
-    # Exact top-20 merge. Each group outside its first 20 cannot win any slot.
+    # Only the top 20 from each group can enter the joint top 20.
     for u,v,w in grid:
         score=torch.cat([a.values,b[u].values,c[w].values+v*confidence],1)
         idx=torch.cat([a.indices,b[u].indices,c[w].indices],1)
@@ -127,7 +120,7 @@ def score(folder,a,seed,test,grid):
         groups_y.append(g.gather(1,y[:,None]).flatten().cpu().numpy())
         if not test:
             batch=[ranks(out,y) for out in pools(b,choice,g,head[i],novel[i],grid)]
-            # Align the neutral point exactly to the baseline tie break.
+            # Use the baseline tie order when all weights are zero.
             batch[0]=ranks(old,y)
             eval_ranks.append(torch.stack(batch).cpu().numpy())
     target=a["p"][a["q"][query]]
@@ -160,8 +153,7 @@ def choose(outputs):
     avg=np.stack([values(o["ranks"]) for o in outputs]).mean(0)
     scores=np.stack([avg[:,m].mean(1) for m in mask],axis=1)
     delta=scores-scores[:1]
-    # Focus on both tasks, not just the dominant recent-revisit segment.
-    # Overall NDCG & HR@10 guardrails and recent-revisit NDCG guardrail in pp.
+    # Thresholds below are in percentage points relative to the baseline.
     eligible=[]
     table=[]
     for j,(u,v,w) in enumerate(GRID):

@@ -1,4 +1,4 @@
-"""Fit the V4 candidate memory. Train labels and a user subset of validation only."""
+"""Train candidate memory and select the checkpoint on validation users."""
 import argparse
 import json
 import time

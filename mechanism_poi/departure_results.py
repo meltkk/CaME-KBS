@@ -1,4 +1,4 @@
-"""Assemble matched-seed and user-cluster diagnostics. No cross-paper significance tests."""
+"""Compute paired differences across seeds and cluster uncertainty by user."""
 import json
 import numpy as np
 import pandas as pd
@@ -11,7 +11,7 @@ def values(r):
     return np.stack([r<=1,r<=10,r<=20,(r<=10)/np.log2(1.+r),(r<=20)/np.log2(1.+r)],axis=-1)*100
 
 def paired(a,b,user):
-    # Cluster sandwich for the event-weighted paired mean; seeds averaged per query first.
+    # Average seeds within each query before clustering by user.
     delta=a-b
     mean=delta.mean(0)
     _,grp=np.unique(user,return_inverse=True)

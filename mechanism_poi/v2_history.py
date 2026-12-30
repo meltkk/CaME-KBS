@@ -1,5 +1,4 @@
-"""Evidence for two alternative departures with pre-arrival context, plus recent exploration.
-All comparisons are within observed user histories. No claim of ignorability."""
+"""Match past departures using information available before each arrival."""
 import sys,time
 import numpy as np
 from numba import njit
@@ -38,8 +37,7 @@ def build(u,p,t,h,d,cat,same,xy,q,off,ids,novel,extra,X):
                 if cat[p[j]]==cat[a]:
                     g[8]+=novel[j+1]
                     g[9]+=1
-            # Match departures by pre-arrival evidence. The trip into the origin
-            # must itself have a strictly earlier observation. Outcome is j+1.
+            # Match on events before arrival j. The outcome is at j+1.
             if j<c and b<c and t[c]>t[b] and j>0 and u[j-1]==u[c] and same[j+1] and t[j-1]<t[j]<t[j+1]:
                 arm=int(p[j]!=a)
                 before=p[j-1]

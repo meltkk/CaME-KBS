@@ -1,4 +1,4 @@
-"""Inference audit. Run with the original project environment. No checkpoint or policy writes."""
+"""Evaluate CaME with the hierarchical choice scorer bypassed."""
 import sys,os,json,subprocess
 from pathlib import Path
 root=Path(__file__).resolve().parents[3]
@@ -47,7 +47,6 @@ for i in torch.arange(len(query)).split(128):
     def arg(x):return x[i].to(device)
     b,t,mem=arg(base),arg(g),arg(memory)
     w,e=v7.pool(b,arg(exact),t,mem,arg(head),arg(peer))
-    # Skip the entire PathChoice interpolation. Keep the memory and peer routes.
     bypass=v6.redistribute(b.masked_fill(t==2,-torch.inf),mem,v7.OLD['selected'][0])
     for warm,dst in [(w,full),(bypass,off)]:
         pools=v7.scores(warm,e,t,arg(read),arg(exp),[arg(s) for s in sig],cat,[cfg])

@@ -49,7 +49,7 @@ def aux(city,a):
     ix=np.concatenate([hd[n:],tt[n:,21:].astype('i')],1)
     np.save(out/'ids.npy',ix)
     label=tensor(np.where((hd[:n]==p[q[rows[:n]],None]).any(1),(hd[:n]==p[q[rows[:n]],None]).argmax(1),K))
-    # Fit normalization on the training subset only. Half cache to stay inside 8GB.
+    # Fit on training rows and cache in FP16 for 8 GB GPUs.
     x=tensor(feat)
     xm,xs=stats(x[:n:4].reshape(-1,40).float())
     y=tensor((rep[:nt]>=0).astype('f'))
@@ -142,7 +142,7 @@ def run(city,modes):
                 net.load_state_dict(state)
                 torch.save(dict(model=state,epoch=ep,gm=gm,gs=gs,m=m,s=s,mode=mode),out/f'{mode}_{seed}.pt')
             logits=score(np.arange(nt,len(q)))
-            # Store top 20 of each branch. Exact merged top-20 never needs more.
+            # A global top-20 candidate must rank in its branch's top 20.
             v,j=logits.topk(20,dim=1)
             idx=off[nt:-1,None]+j.cpu().numpy()
             ok=np.isfinite(v.cpu().numpy())

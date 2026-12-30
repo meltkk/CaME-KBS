@@ -1,4 +1,4 @@
-"""Export full-catalog top 20 from the frozen RECAP checkpoints. No test-time tuning."""
+"""Export full-catalog top-20 rankings from RECAP checkpoints."""
 from replay import repo,root,h,seeds,cities,torch,sys,CheckinData,RevisitSet,RevisitScorer,scorer_log_probs,load_config,np,json
 from train_scorer import load_backbone,core_logits,final_scores,revisit_bonus
 @torch.no_grad()

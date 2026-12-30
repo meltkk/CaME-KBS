@@ -1,4 +1,4 @@
-"""Single top-20 evaluator for CaME, controls and reruns. Column unit: percentage point."""
+"""Score matched top-20 rankings and bootstrap paired differences by user."""
 import numpy as np
 import csv,json,sys
 from pathlib import Path

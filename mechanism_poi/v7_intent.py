@@ -1,7 +1,4 @@
-"""NYC V7: predict the next record before and after observing the origin.
-The new state increment is predictive. It is not an estimate of a user's
-response to forcing them to visit a different place.
-"""
+"""Predict next-check-in attributes before and after observing the current arrival."""
 from pathlib import Path
 import json, time
 import numpy as np
@@ -19,7 +16,7 @@ D=64
 
 @njit
 def observations(u,p,t,h,d,cat,xy,same):
-    # State at index j ends at j. Prefix-scan only, independent of outcome rows.
+    # State j includes the arrival at j.
     n=len(p)
     x=np.zeros((n,25),'f')
     status=np.zeros(n,np.int64)
@@ -105,7 +102,7 @@ class Intent(nn.Module):
         return x.split((self.ncat,3,5,6),-1)
 
     def encode(self,token,cat,valid,obs):
-        # Prefix excludes every field of the last event until the update.
+        # Hide the current arrival until the state update.
         x=self.event(torch.cat([token,self.role(cat)],-1))*valid[...,None]
         seq,_=self.seq(x[:,:-1])
         prior=self.pre(seq[:,-1])
@@ -121,8 +118,7 @@ class Intent(nn.Module):
     def forward(self,token,cat,valid,obs,position,context,item,cand_cat):
         states,pred,exp,seq,gate=self.encode(token,cat,valid,obs)
         rel=(self.attend(states)[:,:,None]*seq[None]).sum(-1)/8.
-        # Votes from episodes with the same candidate in the earlier history.
-        # position refers to a visible POI slot, with width used for padding.
+        # The history width is the padding index for candidate positions.
         width=item.size(1)
         att=rel.masked_fill(~valid[None,:,:-1],-1.e3).softmax(-1)*valid[None,:,:-1]
         votes=att.new_zeros((2,len(cat),width+1)).scatter_add_(2,position[:,:-1].expand_as(att),att)
@@ -268,7 +264,6 @@ def inference(folder,a,query,seed):
             out[:,row,cand[ok]]=score.log_softmax(-1)[:,ok]
             signal[:,r]=torch.cat([x.log_softmax(-1) for x in model.pieces(pred)],2)
             gates[r]=gate.mean(1)
-    # Only used by the audit, never passed back to scoring.
     labels=torch.stack([z[data.q[ix]] for z in data.signals],1)
     return out,model.pieces(signal),gates,labels
 

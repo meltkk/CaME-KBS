@@ -1,10 +1,7 @@
-"""Portable, full-catalog next-POI head.
+"""Score the full catalog using categories and relative locations.
 
-Only category vocabulary is learned. Catalog row numbers are lookup addresses for
-static attributes and equality tests within a prefix. Recreate with the target
-catalog and the same *semantically aligned* category vocabulary before loading
-weights. Never use a target city's unrelated integer category IDs as shared IDs.
-"""
+Catalog indices address local attributes. Align category vocabularies by
+meaning before loading a checkpoint trained in another city."""
 
 import math
 
@@ -41,8 +38,7 @@ def _catalog(cat, xy, neighbors):
     near, dist = torch.cat(near), torch.cat(dist)
     radius = dist[:, -1].clamp_min(.05)
     ids = cat[near]
-    # Local availability, same-role competition and a distance-weighted
-    # bag of surrounding functions at a density-adapted neighborhood scale.
+    # Summarize nearby alternatives at a scale set by local density.
     w = (-2 * dist / radius[:, None]).softmax(1)
     same = (ids == cat[:, None]).float()
     density = torch.stack((radius.log(), dist[:, 0].log1p(),
@@ -73,7 +69,6 @@ class _ThreeScales(nn.Module):
         decay = (-(gap[..., None] / tau + distance[..., None] / rho)).exp()
         decay = decay.permute(1, 2, 0).unsqueeze(-1)
         keep = valid.t()[:, None, :, None]
-        # One batched recurrent projection for all timescales at each step.
         for g, f, ok in zip(gates.unbind(), decay.unbind(), keep.unbind()):
             old = state * f
             r, z, n = g.chunk(3, -1)
@@ -124,7 +119,6 @@ class PortableV4(nn.Module):
         self.memory = nn.Sequential(nn.Linear(8, 16), nn.SiLU(), nn.Linear(16, 1))
         self.repeat_gain = nn.Parameter(torch.tensor(4.))
         self.immediate = nn.Parameter(torch.tensor(-3.))
-        # Constrained class temperatures, size corrections and supply feedback.
         self.choice = nn.Parameter(torch.tensor([0., -1.5, .4]).repeat(c, 1))
         self.v3_logit = nn.Parameter(torch.tensor(math.log(9.)))
 
@@ -184,8 +178,7 @@ class PortableV4(nn.Module):
         return torch.cat(blocks, 1)
 
     def _remember(self, utility, ids, valid, t, h, day):
-        # Each previous occurrence votes for its destination according to the
-        # time, periodicity and route that preceded that occurrence.
+        # Weight earlier visits by time, periodicity and the incoming route.
         origin = ids[:, -1:]
         age = (t[:, -1:] - t).clamp_min(0)
         prev = F.pad(ids[:, :-1], (1, 0))
@@ -202,7 +195,7 @@ class PortableV4(nn.Module):
         return (utility + boost).scatter_add(1, origin, self.immediate * valid[:, -1:])
 
     def _choice(self, utility, activity):
-        # Stable segmented logsumexp. Detached group maxima are only shifts.
+        # Detached maxima shift the segmented log-sum-exp for numerical stability.
         temp, eta, beta = self.choice.float().unbind(1)
         temp = .5 + temp.sigmoid()
         idx = self.cat.expand(len(utility), -1)
@@ -224,8 +217,7 @@ class PortableV4(nn.Module):
         warm = torch.isfinite(prior) & ~cold_user[:, None]
         if cold_poi is not None:
             warm = warm & ~cold_poi.bool()
-        # The portable mass of cold items is preserved exactly. V3 can only
-        # redistribute probability within the set that has prior evidence.
+        # V3 redistributes mass only among POIs with prior evidence.
         alpha = self.v3_logit.sigmoid()
         score = torch.lerp(logp, torch.where(warm, prior, logp), alpha)
         safe = warm | ~warm.any(1, keepdim=True)

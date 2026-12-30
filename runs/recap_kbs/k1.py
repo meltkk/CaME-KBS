@@ -1,4 +1,4 @@
-# K1-POI adapter for the CaME query indices. Requires the original K1 repository.
+# K1-POI adapter for the shared test queries. Requires the upstream implementation.
 from audit import repo,root,h,seeds
 import sys, torch, time, random, os
 from torch.nn import functional as F
@@ -28,7 +28,7 @@ def prep(seed):
     tables=k.build_st_prior_tables(train_split=train,user2idx={str(i):i for i in range(1,nu)},
         poi2idx={str(i):i for i in range(1,nv)},seed=seed)
     tables.to(device='cuda',dtype=torch.float32)
-    # Each location uses its train metadata. Grid extrema are identical to scanning all train events.
+    # Compute grid bounds from training locations.
     assert len(np.unique(p[a['s']==0]))==len(ll)
     loc=torch.tensor(ll,dtype=torch.float32)
     seq={1:k._SeqTensors(torch.arange(1,nv),None,loc[:,0],loc[:,1],None,None,None)}
@@ -50,7 +50,7 @@ def prep(seed):
             tod[r].astype('f'),loc[src],p[r+1])]
     return model,tables,bundle(0),bundle(1),bundle(2)
 def contrast(net,h,z,y):
-    # Project the shared catalogue once, then gather the exact same top-200 negatives.
+    # If the target is absent from the top 200, replace the last candidate with it.
     ids=z.topk(200,dim=1).indices
     ids[:,-1]=torch.where((ids==y[:,None]).any(1),ids[:,-1],y)
     pos=(ids==y[:,None]).long().argmax(1)

@@ -1,4 +1,4 @@
-"""Side experiments for the KBS fill-in. Does not write frozen run directories."""
+"""Run paired CaME controls using the saved fusion policy."""
 from pathlib import Path
 import argparse
 import json

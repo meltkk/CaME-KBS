@@ -1,8 +1,6 @@
-"""Independently reconstruct NYC held-out groups and metrics from exported Top-20.
+"""Reconstruct NYC visit groups and metrics from the three top-20 exports.
 
-Run after all three frozen exports have been written. No model imports, saved
-ranks or cached repeat labels are used. --self-test never loads benchmark files.
-"""
+Use --self-test to check synthetic cases without the benchmark data."""
 import argparse
 import hashlib
 import json
@@ -54,8 +52,7 @@ def reconstruct(data):
     targets = query[index]
     require(len(targets) > 0, "No test queries")
 
-    # Process all events, including session starts and held-out events. Only
-    # previous visits in the same user's visible prefix enter the label.
+    # Session starts count as visits. Build each label from the user's earlier events.
     group = np.empty(len(targets), dtype=np.int8)
     last = {}
     row = 0

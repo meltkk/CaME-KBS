@@ -15,7 +15,7 @@ WIDTH = 44
 def match(rows, u, p, t, h, d, cat, same, xy, q, off, ids, flow, co, pop, hours, out):
     """Pool past arrivals by time, preceding route, and repeated-visit interval.
 
-    Neither the real future time nor the future place is an input to the kernel.
+    The prefix ends at the observed origin.
     """
     for ii in prange(len(rows)):
         i = rows[ii]
@@ -36,7 +36,6 @@ def match(rows, u, p, t, h, d, cat, same, xy, q, off, ids, flow, co, pop, hours,
             age = t[c] - t[j]
             wk = (d[c] < 5) == (d[j] < 5)
             day = d[c] == d[j]
-            # Test candidate-specific daily phases marginalizing over multiple plausible lags.
             phase = (h[j] - h[c]) * np.pi / 12
             hour = np.exp(9 * (np.cos(phase - .4) - 1))
             m[0] += hour * (1 if wk else .1)
@@ -116,7 +115,7 @@ def build_memory(folder, a):
     n = len(a["cat"])
     folds = np.random.default_rng(501).permutation(u.max() + 1) % 4
     groups = np.where(s[q] == 0, folds[u[q]], 4)
-    # Stream each fold to FP16. All features within a user see prefix events only.
+    # Stream each fold to FP16 using only the visible prefix.
     tmp = folder / "matched_partial.npy"
     sink = np.lib.format.open_memmap(tmp, mode="w+", shape=(len(ids), WIDTH), dtype="e")
     for f in range(5):

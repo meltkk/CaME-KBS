@@ -1,4 +1,4 @@
-"""Personal-first conditional ranker. Only training queries fit this expert."""
+"""Train the conditional ranker on personal first visits."""
 from pathlib import Path
 import time
 import json
@@ -69,7 +69,6 @@ def train():
                 s=feat[...,0]+model(g[i],src[i],dest[i],scale(feat,mu,sd))
                 # Outside-pool events contribute to probability assigned to the entire tail.
                 full=F.cross_entropy(torch.cat([s,tail[i]],1),y[i])
-                # Conditional competition against nearby and same-role rivals in the head.
                 valid=y[i]<k
                 chosen=y[i].clamp_max(k-1)
                 same=dest[i]==dest[i].gather(1,chosen[:,None])

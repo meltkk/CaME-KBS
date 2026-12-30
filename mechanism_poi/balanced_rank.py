@@ -1,9 +1,7 @@
-"""Label-free V5.1 inference from the frozen V4 and PathChoice log probabilities.
+"""Compute the NYC ranking from V4 and PathChoice log probabilities.
 
-This is the compact NYC readout. The validation-selected mixing weight for
-the additional discovery expert is zero. No discovery checkpoint is needed
-by this readout. Use v51.py for the exact locked experimental pipeline.
-"""
+The selected V5.1 policy gives the extra discovery expert zero weight.
+Use v51.py to reproduce policy selection and evaluation."""
 import torch
 
 

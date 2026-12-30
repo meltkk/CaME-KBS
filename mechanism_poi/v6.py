@@ -1,4 +1,4 @@
-"""Frozen NYC V6 experiments. Always run from project root with python -B."""
+"""Evaluate NYC memory and exploration scores under a shared fusion policy."""
 from pathlib import Path
 import json,time,itertools,hashlib,argparse
 import numpy as np
@@ -11,8 +11,7 @@ from v6_explore import scores as peer_scores
 
 LOCK=OUT/"frozen.json"
 GAMES=("all","recent","long","new")
-# Same weights for all seeds. Validation selection over return blend, exploration
-# blend, early utility, novel utility. Compensation is not applied within a group.
+# Grid: memory weight, peer weight, distant-return offset, first-visit offset.
 GRID=list(itertools.product((.35,.60,.85),(0.,.55,1.),(0.,.075,.15,.225),(0.,.2,.4,.6,.8)))
 FOLDER=Path("runs/departure_v4/NYC")
 def digest(path):
@@ -64,8 +63,7 @@ def redistribute(prior,new,weight):
 
 
 def prepare_pool(base,choice,g,read,head,peer,configs):
-    # Keep the return and discovery masses from V4. Use a bounded V5 residual
-    # for relative return probabilities. Keep the non-head discovery tail.
+    # Redistribute scores within branches, leaving the unvisited tail unchanged.
     seen=g!=2
     if seen.gather(1,head).any() or not torch.equal(seen,read.isfinite()):
         raise ValueError("Non-prefix group")
@@ -124,7 +122,6 @@ def run_seed(folder,a,seed,test,configs):
             save("no_bonus",merge(best,rare,(m,w,0.,0.)))
             save("novel_only",rare[w].indices)
             save("novel_control",raw[0.].indices)
-        # Labels are gathered after scoring every candidate.
         target=tensor(a['p'][a['q'][rows[i.cpu().numpy()]]])
         grp.append(t.gather(1,target[:,None]).flatten().cpu().numpy())
         save("v4",x.topk(20,dim=1).indices)

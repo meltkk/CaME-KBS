@@ -1,4 +1,4 @@
-"""CPU-only checks with synthetic rankings. No data or network access."""
+"""Check ranking, fusion and session probabilities on synthetic inputs."""
 import sys
 from pathlib import Path
 import numpy as np

@@ -1,6 +1,4 @@
-"""Prefix-only departing context and matched alternatives for full-vocabulary POI ranking.
-Run as a script from the project root. All derived arrays are local work products.
-"""
+"""Build query prefixes and matched departure features for full-catalog ranking."""
 from pathlib import Path
 import hashlib, json, os, sys, time
 import numpy as np
@@ -34,7 +32,6 @@ def read(city, *, include_test=True, category_names=None):
     dow=df.local_time.dt.weekday.to_numpy('i')
     assert ((np.diff(t)>=0)|(np.diff(u)!=0)).all()
     same=np.r_[False,(u[1:]==u[:-1])&(traj[1:]==traj[:-1])]
-    # Require the same split and trajectory for all three datasets.
     eligible=same & np.r_[False,s[1:]==s[:-1]]
     q=np.flatnonzero(eligible)
     q=q[np.argsort(s[q],kind='stable')]
@@ -81,8 +78,7 @@ def make(u,p,s,same,t,h,d,cat,xy,q,offset,ids,X,G):
     n=len(cat)
     buf=np.zeros((n,24))
     idx=np.full(n,-1)
-    # Per source, scan completed events backwards. The only access to p[target]
-    # is after feature creation, outside this function.
+    # Scan completed events backwards. The target is read after feature construction.
     for i in range(len(q)):
         c=q[i]-1
         a=p[c]
@@ -126,8 +122,7 @@ def make(u,p,s,same,t,h,d,cat,xy,q,offset,ids,X,G):
                 wk=1. if (d[c]<5)==(d[l]<5) else .3
                 tm=np.cos((h[l]-h[c])*np.pi/12)
                 intensity=wk*np.exp(4*(tm-1))
-                # Same user's comparable completed departures. A 12h-shifted
-                # alternative uses identical geography and day-type weights.
+                # The 12-hour control keeps location and day-type weights fixed.
                 spatial=.15+.85/(1+dist(xy,z0,a)/2)
                 if z0==a:
                     exact+=1.
@@ -235,7 +230,6 @@ def prepare(city):
     X=np.empty((len(ids),P),np.float32)
     G=np.zeros((len(q),16),np.float32)
     make(*(a[k] for k in ['u','p','s','same','t','h','d','cat','xy','q']),off,ids,X,G)
-    # Supervision and subgroup identifiers are stored separately from the predictors.
     y=a['p'][q]
     loc=np.flatnonzero(ids==np.repeat(y,np.diff(off)))
     row=np.searchsorted(off,loc,side='right')-1

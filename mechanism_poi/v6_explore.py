@@ -61,7 +61,7 @@ def peer_features(a, rows, head):
             similarity = F.normalize(hist * idf) @ peer.T
             recent = F.normalize(pref * idf) @ peer.T
             taste = F.normalize((hist @ genre).sqrt()) @ peer_cat.T
-            # Hold out the current user also from the validation-time neighbor vote.
+            # Exclude the query user from the validation neighbor vote.
             own = gpu(u[q[r]])[:, None]
             for mat in (similarity, recent, taste):
                 mat.scatter_(1, own, 0.)

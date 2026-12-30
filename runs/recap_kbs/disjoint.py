@@ -1,4 +1,4 @@
-"""Post hoc NYC validation-user separation for the final grid only."""
+"""Repeat the final NYC fusion search on users outside the calibration set."""
 from audit import root, h, seeds, np, json
 import os,sys,torch,warnings
 os.chdir(root)
@@ -19,7 +19,7 @@ assert not set(dev[0]['uid'][mask]) & set(dev[0]['uid'][~mask])
 whole=v7.development(dev)
 assert list(whole['selected']['policy'])==json.loads(v7.LOCK.read_text())['policy']
 with warnings.catch_warnings():
- # The diagnostic "tuning" slice is empty by construction. Selection only reads the overall slice.
+ # The calibration slice is empty here. Selection uses the overall metrics.
  warnings.simplefilter("ignore",RuntimeWarning)
  sub=v7.development([{k:v[mask] for k,v in o.items()} for o in dev])
 cfg=sub['selected']['policy']

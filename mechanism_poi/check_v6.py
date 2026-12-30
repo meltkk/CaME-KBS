@@ -1,8 +1,6 @@
-"""Verify frozen NYC V6/control and historical V4/V5/V5.1 Top-20 exports offline.
+"""Check saved NYC top-20 rankings against reconstructed visit histories.
 
-Run from the project root after all seeds have finished. --self-test uses
-synthetic trajectories and rankings only, without reading or writing run files.
-"""
+Run from the project root after all seeds finish. Use --self-test for synthetic data."""
 import argparse
 import hashlib
 import json

@@ -1,12 +1,7 @@
-"""Audit three frozen NYC Top-20 exports against reconstructed user prefixes.
+"""Check NYC top-20 rankings against reconstructed user histories.
 
-No training, policy selection or score imports. The equal-slot probes hold all
-positions and identities of previous visits fixed, replacing only the previously
-unseen candidates by their order in V7's novel_only lists. Observed next events
-are unchanged. No counterfactual user choice is inferred.
-
-Use --self-test for a purely synthetic, in-memory check without file I/O.
-"""
+The slot probe keeps familiar POIs in place and fills the other slots in
+novel_only order. Use --self-test to run with synthetic data."""
 import argparse
 import hashlib
 import json
@@ -30,7 +25,7 @@ require = verify.require
 
 
 def inspect_exports(v51,v6,v7,truth):
-    """All IDs and ordering are checked independently for each seed."""
+    """Check event IDs and ranking order for each seed."""
     n = len(truth["query"])
     for model,src in (("v51",v51),("v6",v6),("v7",v7)):
         for key in FIELDS:
@@ -92,7 +87,6 @@ def summarize(data,truth,exports,draws=verify.DRAWS):
         swaps[m] = replace_new(top[m],types[m],top["novel_only"])
         known = types[m]!=2
         require(np.array_equal(swaps[m][known],top[m][known]),"Revisit identity changed")
-    # Independently validate every substituted list, including all 20 slot types.
     _,_,_,actual_slots = age.replay(data,truth,np.stack(list(swaps.values()),axis=2))
     for index,model in enumerate(swaps):
         require(np.array_equal(types[model],actual_slots[:,:,index]),"Slot assignment changed")

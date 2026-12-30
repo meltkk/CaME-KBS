@@ -1,4 +1,4 @@
-"""Single entry point for the V4 offline pipeline. Defaults to validation only."""
+"""Run the V4 pipeline from the project root. The default split is validation."""
 import argparse
 from pathlib import Path
 

@@ -1,6 +1,7 @@
-"""Cross-fitted aggregate evidence. Every previously unvisited POI has a positive score.
-For rank <=20, tail logsumexp and its best 20 suffice to merge with neural logits exactly.
-"""
+"""Build cross-fitted scores for unvisited places.
+
+The tail log-sum-exp normalizes the distribution. Only the top 20 tail
+candidates can enter the merged top 20."""
 import sys,time
 import numpy as np
 from numba import njit,prange,set_num_threads
@@ -26,7 +27,7 @@ def features(which,rows,off,ids,p,q,h,cat,dist,pop,visits,flows,co,hours,catflow
         for j in hist:
             v[j]=0.
             cats[cat[j]]+=1
-        # Cohort conditioned mobility: give alternative origins and two-hop paths a vote.
+        # Add priors from earlier distinct locations in the prefix.
         v+=.25*prior[b]+.12*prior[hist[min(2,len(hist)-1)]]
         for j in hist:v[j]=0.
         base=extra[r]
@@ -38,7 +39,7 @@ def features(which,rows,off,ids,p,q,h,cat,dist,pop,visits,flows,co,hours,catflow
         base[13]=np.log1p(v.max())
         base[14]=np.log1p(pop[b])
         base[15]=np.log1p(visits[b])
-        # Only cache expensive exploration scores on its training subset; gate sees all rows.
+        # The gate uses all rows, but only the exploration subset needs cached scores.
         i=rows[i,1]
         if i<0:continue
         best=np.argpartition(-v,K+20)[:K+20]
@@ -94,7 +95,7 @@ def features(which,rows,off,ids,p,q,h,cat,dist,pop,visits,flows,co,hours,catflow
             x[37]=stats[j,3]
             x[38]=stats[j,6]
             x[39]=stats[j,7]
-        # This normalizer includes ALL unvisited POIs outside the neural head.
+        # Include every unvisited POI outside the shortlist in the normalizer.
         tail[i,0]=np.log(v.sum())
         for k in range(20):
             tail[i,1+k]=np.log(v[best[K+k]])
@@ -105,8 +106,7 @@ def run(city):
     out=OUT/city
     with np.load(out/'data.npz') as f:
         u,p,s,q,h,xy,cat,off,ids,repeat=[f[k] for k in 'u p s q h xy cat off ids repeat'.split()]
-    # Conditional novelty loss is only fitted to positive examples of exploration.
-    # All validation/test queries get both branches, regardless of their label.
+    # Train on first visits and score both branches for every held-out query.
     rows=np.flatnonzero((s[q]!=0)|(repeat<0))
     dest=V2/city
     dest.mkdir(parents=True,exist_ok=True)
@@ -122,8 +122,7 @@ def run(city):
     folds=np.random.default_rng(501).permutation(u.max()+1)%4
     fold=np.where(s[q]==0,folds[u[q]],4)
     for f in range(5):
-        # No contribution of the fitted query's user to aggregate transition,
-        # co-visitation, time or frequency tables during training.
+        # Folds 0-3 exclude the training user's fold. Fold 4 uses all training users.
         ok=(s==0)&(folds[u]!=f)
         inc=csr_matrix((np.ones(ok.sum(),dtype='f'),(u[ok],p[ok])),shape=(int(u.max()+1),n))
         inc.data[:]=1.

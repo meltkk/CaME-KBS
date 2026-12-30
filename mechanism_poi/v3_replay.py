@@ -1,4 +1,4 @@
-"""Full-vocabulary V3 predictions from weights + locally computed features; no V2 score caches."""
+"""Rebuild full-catalog V3 predictions from checkpoints and local features."""
 import sys,json
 import numpy as np
 import torch

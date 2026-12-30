@@ -1,4 +1,4 @@
-"""Post-hoc validation diagnostic. Keep ALL V4 novel positions and rerank familiar slots."""
+"""Rerank familiar destinations while keeping the V4 unvisited slots fixed."""
 import json
 import numpy as np
 import torch

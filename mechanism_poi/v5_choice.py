@@ -1,6 +1,4 @@
-"""NYC development pilot. Fit a small path decoder on V4 tuning users only.
-No assignment logs enter the natural ranking task. No test loader or model selection.
-"""
+"""Fit the hierarchical choice scorer on the NYC calibration users."""
 import json
 import hashlib
 import torch
@@ -37,21 +35,19 @@ class PathChoice(nn.Module):
         b=len(base)
         g=group.long()
         idx=g*ncat+cat[None]
-        # Finite base logits and nonempty catalogs. Empty cells never get probability.
         role0=grouped_lse(base,idx,3*ncat)
         group0=grouped_lse(base,g,3)
         route=self.route(context).clamp(-1.,1.)
         group_lp=(group0+(0 if omit=='state' else route)).log_softmax(1)
-        # Category prior is a directional lift vs comparable alternative origins.
+        # Measure category lift relative to comparable origins.
         role_delta=(self.role[None,:,0,None]*demand[:,None]+
                     self.role[None,:,1,None]*demand[:,None]*context[:,0,None,None])
         role1=role0 if omit=='demand' else role0+role_delta.flatten(1).clamp(-1.,1.)
-        # A prefix can have no older revisits. No destination gathers an empty
-        # group's partition, but logsumexp(-inf,...) has an undefined derivative.
+        # Empty visit groups would give logsumexp an undefined gradient.
         cells=role1.view(b,3,ncat).masked_fill(~torch.isfinite(group0[:,:,None]),0.)
         norm=cells.logsumexp(2)
         role_lp=role1.gather(1,idx)-norm.gather(1,g)
-        # Distinct forward and reverse terms, no reverse-negative assumption.
+        # Estimate forward and reverse transition effects separately.
         correction=torch.zeros_like(base)
         for j,(name,v) in enumerate([("space",spatial),("habit",habit),("direction",directed),
                                      ("direction",reverse),("interaction",spatial*directed)]):
@@ -90,7 +86,6 @@ def evidence(a,folder,rows,model):
         delta.append(((pos/pos.sum(1,keepdim=True)).log()-ref.log()).clamp(-3,3))
     origin=tensor(p[q[rows]-1])
     demand=torch.cat(delta)[origin]
-    # Normalize all context from prefix information only.
     g=a['G'][rows]
     context=np.load(folder/'context.npy')[rows]
     base=(np.expm1(g[:,1])+2)/(np.expm1(g[:,0])+8)
@@ -156,7 +151,7 @@ def run(seed,a,folder,rows,tune):
                 habit[i].float(),flow[z].log1p(),flow.T[z].log1p())
     torch.manual_seed(seed)
     net=PathChoice(ctx.shape[-1]).to(DEV)
-    # Pilot, not selected on the check set. No early stopping, all weights start at zero.
+    # The check split does not determine the stopping epoch.
     train=tensor(np.flatnonzero(tune))
     check=tensor(np.flatnonzero(~tune))
     opt=torch.optim.AdamW(net.parameters(),lr=.012,weight_decay=.03)

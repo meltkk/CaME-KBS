@@ -59,7 +59,6 @@ def fit(city, seed, epochs, batch, length, dim):
     for ep in range(epochs):
         net.train()
         for i in train[torch.randperm(len(train), device=DEV)].split(batch):
-            # Occasionally hide all user history except the current event.
             cold = torch.rand(len(i), device=DEV) < .08
             logp, aux = net(*get(i), cold_user=cold, return_aux=True)
             loss = F.nll_loss(logp, y[i]) + .05*aux["prior_loss"]

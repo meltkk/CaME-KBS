@@ -1,4 +1,4 @@
-"""NYC V6. A paired intervention on an extra path memory read, not on a person."""
+"""Compare memory scores with and without the 24 route features."""
 from pathlib import Path
 import time
 import numpy as np
@@ -16,8 +16,7 @@ WIDTH=48
 
 @njit(parallel=True)
 def scan(q,u,p,t,h,d,same,cat,xy,ids,off,x,context):
-    # Every j is an already completed arrival. No next time, availability
-    # or target enters either arm. Prefix includes previous sessions.
+    # The prefix includes earlier sessions and ends at the observed arrival.
     for i in prange(len(q)):
         e=q[i]-1
         a=p[e]
@@ -70,8 +69,7 @@ def scan(q,u,p,t,h,d,same,cat,xy,ids,off,x,context):
                 row[22]+=np.exp(-abs(np.log1p(dy[k])-np.log1p(delta))*3.)
                 row[23]+=np.exp(-abs(dy[k]-delta)/1.5)
             last[k]=j
-            # Path read. Compare fully observed prior routes to the current
-            # incoming route at different temporal and geographic resolutions.
+            # Compare the incoming route with earlier routes at several scales.
             if j>0 and same[j] and u[j-1]==user:
                 z=p[j-1]
                 r=j-2 if j>=2 and u[j-2]==user else j-1
@@ -160,7 +158,7 @@ class TwinRead(nn.Module):
         bias,gate=self.ctx(g).chunk(2,dim=-1)
         v=self.items(x[...,:120])*(1+.65*gate[:,None].tanh())+bias[:,None]
         frozen=self.base(v).squeeze(-1)
-        # Same context & weights, only access to the extra 24 route features changes.
+        # Both arms share weights and differ only in the 24 route features.
         route=self.path(x[...,120:])
         key=self.state(v)
         both=self.mix(torch.stack([key,key+route],dim=0)).squeeze(-1)

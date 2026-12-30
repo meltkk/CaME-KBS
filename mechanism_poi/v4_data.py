@@ -1,4 +1,4 @@
-"""Rebuild prefix features in a separate directory. No archived experiment is overwritten."""
+"""Build prefix features in a separate directory for each evaluation stage."""
 import argparse
 import json
 from pathlib import Path

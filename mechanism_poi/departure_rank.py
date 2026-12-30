@@ -110,7 +110,7 @@ def run(city,args):
     aux={seed:fit_aux(out,seed,G,rep,split,y) for seed in args.seeds}
     print(city,'explorer ready',round(time.time()-start,1),flush=True)
     X=tensor(np.load(out/'mem.npy'))
-    # Use only training rows for the normalization, shared by all model variants.
+    # Share training-set normalization across variants.
     sample=X[:off[nt]:max(1,off[nt]//250000)].float()
     v,m=torch.var_mean(sample,dim=0,unbiased=False)
     for chunks in X.split(200000):

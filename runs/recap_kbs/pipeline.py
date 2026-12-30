@@ -1,4 +1,4 @@
-"""Run in a clean checkout. Never replace an existing recorded experiment."""
+"""Run CaME in a fresh checkout with verified benchmark splits."""
 import sys,os,json,shutil,subprocess,hashlib
 from pathlib import Path
 from audit import root,h,repo,seeds,cities

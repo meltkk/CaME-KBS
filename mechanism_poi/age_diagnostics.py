@@ -1,4 +1,4 @@
-"""Supplementary NYC age and Top-10 exposure audit. Reads only frozen outputs."""
+"""Measure how time since the last visit affects top-10 exposure in NYC."""
 import json
 import numpy as np
 

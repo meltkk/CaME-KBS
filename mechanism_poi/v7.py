@@ -1,6 +1,4 @@
-"""NYC V7. Fit -> evaluate V6/V5.1-relative constraints on validation -> freeze -> test.
-Start from the project root. A locked policy may be replayed but never reselected.
-"""
+"""Select and lock the NYC fusion weights and offsets before test evaluation."""
 from pathlib import Path
 import argparse,json,time,itertools
 import numpy as np
@@ -33,7 +31,7 @@ def stamp():
 
 
 def combine(p,q,w):
-    # Mixture on probabilities so a low V3 tail cannot veto an alternative.
+    # Mix probabilities so the catalog expert can recover low-prior candidates.
     if not w: return p
     return torch.logaddexp(p+np.log1p(-w),q.log_softmax(1)+p.logsumexp(1,keepdim=True)+np.log(w))
 
@@ -50,8 +48,7 @@ def pool(x,c,g,read,head,peer):
 
 
 def scores(warm,cold,g,read,explore,signal,cat,configs):
-    # Intent posterior corrects the V6 mass, at most 2 log units per group.
-    # The role correction is small and normalized within the respective subset.
+    # Clip the group log-mass correction before applying its grid weight.
     old=torch.where(g==2,cold,warm)
     groupmass=old.new_zeros(len(g),3).scatter_add_(1,g.long(),old.exp())
     shift=(signal[1]-groupmass.clamp_min(1.e-7).log()).clamp(-2,2)
@@ -65,7 +62,7 @@ def scores(warm,cold,g,read,explore,signal,cat,configs):
     for w in set(cfg[1] for cfg in configs):
         full=combine(cold,explore.masked_fill(g!=2,-torch.inf),w)
         rare[w]=(full+adj).topk(20,dim=1)
-        # Restore the chosen novel mass by subtracting a common normalizer.
+        # Normalize over all unvisited POIs, including those outside the top 20.
         z=rare[w]
         rare[w]=(z.values+cold.logsumexp(1,keepdim=True)-(full+adj).logsumexp(1,keepdim=True),z.indices)
     return early,rare,shift
@@ -103,8 +100,7 @@ def seed_run(folder,a,seed,rows,take,explore,test,configs):
     base,g,hist,model=v6.extract(seed,folder,a,rows)
     choice=v6.choice_scores(base,g,hist,model,folder,a,rows,seed)
     del hist,model
-    # The V3 replay needs the entire validation+test tensor for legacy indexing.
-    # V7 memory is indexed by actual query indices, never by split-relative offsets.
+    # V3 uses the combined validation/test rows. V7 uses absolute query indices.
     base,g,choice=base[idx],g[idx],choice[idx]
     memory=v6.memory(folder,a,rows,seed)[1,idx]
     head,peer=v6.peer_scores(folder,a,rows,seed)
@@ -139,11 +135,10 @@ def seed_run(folder,a,seed,rows,take,explore,test,configs):
             off=(cfg[0],0.,*cfg[2:])
             peer_only=scores(warm,cold,t,read[1,i],x,[z[1,i] for z in signal],cat,[off])
             save('no_full',merge(peer_only,off))
-            # Factorial cell with both new experts absent, but the same utilities.
+            # Remove both experts while keeping the offsets fixed.
             save('neither',disable(warm,cold,t,x,off))
             save('v6_bonuses',merge(post,(cfg[0],cfg[1],l,e,cfg[4])))
             save('bonus_free',merge(post,(cfg[0],cfg[1],0.,0.,cfg[4])))
-        # Only now read outcomes for metrics, never to form features.
         y=tensor(a['p'][a['q'][query[i.cpu().numpy()]]])
         save('group',t.gather(1,y[:,None]).flatten())
         save('in_head',(head[i]==y[:,None]).any(1))
@@ -173,7 +168,6 @@ def summarize(outputs,key):
 
 
 def development(outputs):
-    # Evaluate all cells with identical queries across seeds. Equal weighting per query.
     g=outputs[0]['group']
     tune=tuning_users(outputs[0]['uid'])
     baselines={key:summarize(outputs,key) for key in ['v6','v51']}
@@ -192,7 +186,7 @@ def development(outputs):
         metric=entry['overall']
         def delta(k,field='NDCG@10'):
             return metric[k][field]-baselines['v51' if k=='new' else 'v6'][k][field]
-        # Two explicit targets. Keep the exact selection decision if the intersection is empty.
+        # If no setting qualifies, penalize the sum of the constraint violations.
         margins=[delta('all'),delta('new'),delta('new','HR@10'),delta('all','HR@10')+.2,
                  delta('long')+.30,delta('recent')+.40]
         merit=(delta('all')+.20*delta('all','HR@10')+.1*delta('all','HR@1')+
@@ -224,8 +218,7 @@ def main(test,lock_dev):
     assert len(files)==2+int(test) and all(protocol[k]==v for k,v in files.items())
     rows=np.flatnonzero(a['s'][a['q']]>0)
     take=np.flatnonzero(a['s'][a['q'][rows]]==(2 if test else 1))
-    # The exploration expert has no dependence on other inference rows.
-    # Calculate just the requested rows, once for all three seeds.
+    # Reuse the same catalog scores across ranking seeds.
     expert=v7_explore.scores(folder,a,rows[take],3407)
     print('expert ready',len(take),round(time.monotonic()-start,1),flush=True)
     out=[]

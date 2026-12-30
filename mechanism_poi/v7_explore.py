@@ -1,4 +1,4 @@
-"""Fold-excluded, full-catalog conditional discovery. No shortlist labels or negatives."""
+"""Train the full-catalog first-visit expert with out-of-fold population features."""
 from pathlib import Path
 import time
 import numpy as np
@@ -17,7 +17,7 @@ def gpu(x):
 
 
 class Catalog:
-    """Only training visits outside the query fold supply collective evidence."""
+    """Build population features from training visits, excluding fold f during training."""
     def __init__(self, a, f):
         u,p,q,s,h,d,cat = (a[k] for k in ("u","p","q","s","h","d","cat"))
         n,m,c = int(u.max())+1,len(cat),int(cat.max())+1
@@ -206,7 +206,7 @@ def train(a):
 
 @torch.no_grad()
 def scores(folder,a,rows,seed):
-    """Shared expert for each base seed. Caller masks prior visits before normalization."""
+    """All ranking seeds share this expert. Mask visited POIs before normalization."""
     w = torch.load(OUT/"expert.pt",map_location="cuda",weights_only=True)
     enc = Catalog(a,4)
     with torch.random.fork_rng(devices=[]):
